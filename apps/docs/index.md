@@ -1,4 +1,4 @@
-# d-o-c
+# Documentation Operations Center
 
 Welcome to the **Documentation Operations Center** - A containerized documentation and monitoring infrastructure using pnpm workspaces, VitePress, and Docker Compose.
 
