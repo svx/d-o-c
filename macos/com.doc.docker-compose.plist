@@ -14,7 +14,7 @@
     </array>
     
     <key>WorkingDirectory</key>
-    <string>/PATH/TO/YOUR/d-o-c</string>
+    <string>/Users/sstrack/Projects/svx/d-o-c</string>
     
     <key>RunAtLoad</key>
     <true/>

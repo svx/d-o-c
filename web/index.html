@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>d-o-c</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+
+  <!-- DM Sans for body -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['DM Sans', 'sans-serif'],
+          }
+        }
+      }
+    }
+    // Apply theme before paint — no flash
+    ;(function () {
+      const stored = localStorage.getItem('doc-theme')
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+      if (stored === 'dark' || (!stored && prefersDark)) {
+        document.documentElement.classList.add('dark')
+      }
+    })()
+  </script>
+
+  <style>
+    /* System font stack for the hero heading */
+    .font-system {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", "Ubuntu", sans-serif;
+    }
+
+    /* ── Staggered entrance ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0);    }
+    }
+    .fade-up {
+      opacity: 0;
+      animation: fadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .d1 { animation-delay: 0.05s; }
+    .d2 { animation-delay: 0.12s; }
+    .d3 { animation-delay: 0.19s; }
+    .d4 { animation-delay: 0.26s; }
+    .d5 { animation-delay: 0.33s; }
+
+    /* ── Smooth theme transition ── */
+    *, *::before, *::after {
+      transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .fade-up { transition: none; }
+
+    /* ── Card hover ── */
+    .card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .card:hover { transform: translateY(-2px); }
+
+    /* ── Arrow reveal ── */
+    .arrow {
+      opacity: 0;
+      transform: translateX(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .card:hover .arrow {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* ── Toggle ── */
+    .toggle-track {
+      width: 32px; height: 18px;
+      border-radius: 9px;
+      background: #d1d5db;
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+    .dark .toggle-track { background: #4b5563; }
+    .toggle-thumb {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: white;
+      position: absolute;
+      top: 3px; left: 3px;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .dark .toggle-thumb { transform: translateX(14px); }
+  </style>
+</head>
+
+<body class="bg-[#F7F7F8] dark:bg-[#0C0C0E] min-h-screen font-sans antialiased">
+
+  <!-- ── Nav ─────────────────────────────────────────────────── -->
+  <nav class="sticky top-0 z-50 bg-[#F7F7F8]/80 dark:bg-[#0C0C0E]/80 backdrop-blur-md border-b border-black/[0.07] dark:border-white/[0.09]">
+    <div class="max-w-5xl mx-auto px-8 flex items-center justify-between" style="height:52px">
+
+      <div class="flex items-center gap-2">
+        <img src="./favicon.svg" width="20" height="20" alt="" class="shrink-0">
+        <span class="text-[13px] font-medium text-gray-900 dark:text-white tracking-tight">d-o-c</span>
+        <span class="text-gray-300 dark:text-white/25 mx-0.5 select-none">/</span>
+        <span class="text-[13px] text-gray-400 dark:text-white/40">operations</span>
+      </div>
+
+      <button id="toggle" aria-label="Toggle theme" class="flex items-center gap-2">
+        <svg class="w-3.5 h-3.5 text-gray-400 dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/>
+        </svg>
+        <svg class="w-3.5 h-3.5 text-white/50 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z"/>
+        </svg>
+        <div class="toggle-track"><div class="toggle-thumb"></div></div>
+      </button>
+
+    </div>
+  </nav>
+
+  <!-- ── Main ──────────────────────────────────────────────────── -->
+  <main class="max-w-5xl mx-auto px-8 pt-16 pb-20">
+
+    <!-- Hero -->
+    <header class="mb-14 fade-up d1">
+      <p class="text-[11px] font-medium tracking-[0.12em] uppercase text-[#0057FF] dark:text-[#4D8FFF] mb-5">
+        Internal tooling
+      </p>
+      <h1 class="font-system text-[2.75rem] leading-[1.1] font-semibold text-gray-900 dark:text-white mb-4">
+        Your team's<br>
+        <span class="font-normal italic" style="font-style:italic">operations hub</span>
+      </h1>
+      <p class="text-[15px] text-gray-500 dark:text-white/55 leading-relaxed max-w-sm">
+        Workspace, bookmarks, and monitoring —<br class="hidden sm:block"> unified in one place.
+      </p>
+    </header>
+
+    <!-- Section label -->
+    <div class="flex items-center gap-3 mb-5 fade-up d2">
+      <span class="text-[11px] font-medium tracking-[0.1em] uppercase text-gray-400 dark:text-white/35">Services</span>
+      <div class="flex-1 h-px bg-black/[0.08] dark:bg-white/[0.12]"></div>
+    </div>
+
+    <!-- Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+      <!-- Workspace (Affine) -->
+      <a href="http://localhost:3010"
+         class="card group block bg-white dark:bg-[#17171a] rounded-xl
+                border border-black/[0.07] dark:border-[#2c2c32]
+                hover:border-[#0057FF]/30 dark:hover:border-[#4D8FFF]/40
+                hover:shadow-xl hover:shadow-[#0057FF]/[0.07] dark:hover:shadow-[#4D8FFF]/[0.08]
+                p-6 fade-up d3">
+        <div class="w-9 h-9 rounded-lg bg-[#0057FF]/[0.08] dark:bg-[#4D8FFF]/[0.15] flex items-center justify-center mb-5">
+          <svg class="w-4 h-4 text-[#0057FF] dark:text-[#4D8FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/>
+          </svg>
+        </div>
+        <p class="text-[14px] font-medium text-gray-900 dark:text-white mb-2">Workspace</p>
+        <p class="text-[13px] text-gray-500 dark:text-white/55 leading-relaxed mb-6">
+          Collaborative wiki and notes. Write pages, draw diagrams, manage projects.
+        </p>
+        <div class="flex items-center justify-between">
+          <code class="text-[11px] text-gray-400 dark:text-white/35 bg-black/[0.04] dark:bg-white/[0.07] px-2 py-1 rounded font-mono">:3010</code>
+          <span class="text-[13px] text-[#0057FF] dark:text-[#4D8FFF] font-medium arrow">Open →</span>
+        </div>
+      </a>
+
+      <!-- Bookmarks (Linkwarden) -->
+      <a href="http://localhost:3002"
+         class="card group block bg-white dark:bg-[#17171a] rounded-xl
+                border border-black/[0.07] dark:border-[#2c2c32]
+                hover:border-emerald-500/30 dark:hover:border-emerald-400/40
+                hover:shadow-xl hover:shadow-emerald-500/[0.07] dark:hover:shadow-emerald-400/[0.08]
+                p-6 fade-up d4">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/[0.08] dark:bg-emerald-400/[0.15] flex items-center justify-center mb-5">
+          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/>
+          </svg>
+        </div>
+        <p class="text-[14px] font-medium text-gray-900 dark:text-white mb-2">Bookmarks</p>
+        <p class="text-[13px] text-gray-500 dark:text-white/55 leading-relaxed mb-6">
+          Save, tag, and archive links with full-page snapshots. Built for teams.
+        </p>
+        <div class="flex items-center justify-between">
+          <code class="text-[11px] text-gray-400 dark:text-white/35 bg-black/[0.04] dark:bg-white/[0.07] px-2 py-1 rounded font-mono">:3002</code>
+          <span class="text-[13px] text-emerald-600 dark:text-emerald-400 font-medium arrow">Open →</span>
+        </div>
+      </a>
+
+      <!-- Status (Uptime Kuma) -->
+      <a href="http://localhost:3001"
+         class="card group block bg-white dark:bg-[#17171a] rounded-xl
+                border border-black/[0.07] dark:border-[#2c2c32]
+                hover:border-violet-500/30 dark:hover:border-violet-400/40
+                hover:shadow-xl hover:shadow-violet-500/[0.07] dark:hover:shadow-violet-400/[0.08]
+                p-6 fade-up d5">
+        <div class="w-9 h-9 rounded-lg bg-violet-500/[0.08] dark:bg-violet-400/[0.15] flex items-center justify-center mb-5">
+          <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/>
+          </svg>
+        </div>
+        <p class="text-[14px] font-medium text-gray-900 dark:text-white mb-2">Status</p>
+        <p class="text-[13px] text-gray-500 dark:text-white/55 leading-relaxed mb-6">
+          Real-time uptime monitoring. Alerts, status pages, incident history.
+        </p>
+        <div class="flex items-center justify-between">
+          <code class="text-[11px] text-gray-400 dark:text-white/35 bg-black/[0.04] dark:bg-white/[0.07] px-2 py-1 rounded font-mono">:3001</code>
+          <span class="text-[13px] text-violet-600 dark:text-violet-400 font-medium arrow">Open →</span>
+        </div>
+      </a>
+
+    </div>
+
+  </main>
+
+  <!-- ── Footer ────────────────────────────────────────────────── -->
+  <footer class="border-t border-black/[0.07] dark:border-white/[0.1]">
+    <div class="max-w-5xl mx-auto px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <div>
+        <div class="flex items-center gap-2 mb-1.5">
+          <img src="./favicon.svg" width="18" height="18" alt="">
+          <span class="text-[14px] font-medium text-gray-700 dark:text-white/80">d-o-c</span>
+        </div>
+        <p class="text-[13px] text-gray-400 dark:text-white/40">Documentation operations center</p>
+      </div>
+      <div class="flex items-center gap-8">
+        <a href="http://localhost:3010" class="text-[14px] text-gray-500 dark:text-white/50 hover:text-gray-800 dark:hover:text-white/80 transition-colors">Workspace</a>
+        <a href="http://localhost:3002" class="text-[14px] text-gray-500 dark:text-white/50 hover:text-gray-800 dark:hover:text-white/80 transition-colors">Bookmarks</a>
+        <a href="http://localhost:3001" class="text-[14px] text-gray-500 dark:text-white/50 hover:text-gray-800 dark:hover:text-white/80 transition-colors">Status</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const html = document.documentElement
+    document.getElementById('toggle').addEventListener('click', () => {
+      const dark = html.classList.toggle('dark')
+      localStorage.setItem('doc-theme', dark ? 'dark' : 'light')
+    })
+  </script>
+
+</body>
+</html>

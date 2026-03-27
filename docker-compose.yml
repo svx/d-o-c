@@ -1,70 +1,133 @@
 services:
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    container_name: doc-web
-    ports:
-      - "8080:80"
-    volumes:
-      - caddy_data_web:/data
-      - caddy_config_web:/config
-    restart: unless-stopped
-    networks:
-      - doc-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
 
-  docs:
-    build:
-      context: .
-      dockerfile: apps/docs/Dockerfile
-    container_name: doc-docs
+  # ---------------------------------------------------------------------------
+  # Landing page — pure static HTML served by Caddy (no Node.js)
+  # ---------------------------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: doc-caddy
     ports:
-      - "8081:80"
+      - "80:80"
     volumes:
-      - caddy_data_docs:/data
-      - caddy_config_docs:/config
+      - ./web:/srv/web:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
     restart: unless-stopped
-    networks:
-      - doc-network
+
+  # ---------------------------------------------------------------------------
+  # Affine — collaborative workspace/wiki (replaces Antora)
+  # ---------------------------------------------------------------------------
+  affine:
+    image: ghcr.io/toeverything/affine:${AFFINE_REVISION:-stable}
+    container_name: doc-affine
+    ports:
+      - "3010:3010"
+    environment:
+      DATABASE_URL: postgresql://doc:${POSTGRES_PASSWORD}@postgres:5432/affine
+      REDIS_SERVER_HOST: redis
+      AFFINE_SERVER_HOST: ${AFFINE_SERVER_HOST:-localhost}
+      NODE_ENV: production
+    volumes:
+      - affine_storage:/app/storage
+      - affine_config:/app/config
     depends_on:
-      - meilisearch
-    environment:
-      - MEILISEARCH_HOST=http://meilisearch:7700
-      - MEILISEARCH_API_KEY=masterKey123
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-
-  meilisearch:
-    image: getmeili/meilisearch:v1.10
-    container_name: doc-meilisearch
-    ports:
-      - "7700:7700"
-    environment:
-      - MEILI_ENV=development
-      - MEILI_MASTER_KEY=masterKey123
-      - MEILI_NO_ANALYTICS=true
-    volumes:
-      - meilisearch_data:/meili_data
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      affine-migration:
+        condition: service_completed_successfully
     restart: unless-stopped
-    networks:
-      - doc-network
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7700/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:3010"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 60s
 
+  # Runs database migrations on first start, then exits.
+  affine-migration:
+    image: ghcr.io/toeverything/affine:${AFFINE_REVISION:-stable}
+    container_name: doc-affine-migration
+    command: node ./scripts/self-hosted-migration.js
+    environment:
+      DATABASE_URL: postgresql://doc:${POSTGRES_PASSWORD}@postgres:5432/affine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Redis — required by Affine for caching and real-time sync
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: doc-redis
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL — shared database (affine + linkwarden)
+  # Uses pgvector image required by Affine; fully compatible with Linkwarden.
+  # The affine database is created via POSTGRES_DB; linkwarden via docker/init.sql.
+  #
+  # DATA MIGRATION NOTE: If you have existing Linkwarden data in the old
+  # linkwarden-db volume, export it first:
+  #   docker exec doc-linkwarden-db pg_dump -U linkwarden linkwarden > linkwarden.sql
+  # Then after starting this stack, restore it:
+  #   docker exec -i doc-postgres psql -U doc -d linkwarden < linkwarden.sql
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: doc-postgres
+    environment:
+      POSTGRES_USER: doc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: affine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doc"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------------
+  # Linkwarden — collaborative bookmark manager
+  # ---------------------------------------------------------------------------
+  linkwarden:
+    image: ghcr.io/linkwarden/linkwarden:latest
+    container_name: doc-linkwarden
+    ports:
+      - "3002:3000"
+    environment:
+      DATABASE_URL: postgresql://doc:${POSTGRES_PASSWORD}@postgres:5432/linkwarden
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3002}
+    volumes:
+      - linkwarden_data:/data/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/public/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  # ---------------------------------------------------------------------------
+  # Uptime Kuma — service health monitoring
+  # ---------------------------------------------------------------------------
   uptime-kuma:
     image: louislam/uptime-kuma:1
     container_name: doc-uptime-kuma
@@ -73,8 +136,6 @@ services:
     volumes:
       - uptime_kuma_data:/app/data
     restart: unless-stopped
-    networks:
-      - doc-network
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3001/"]
       interval: 30s
@@ -82,59 +143,15 @@ services:
       retries: 3
       start_period: 60s
 
-  linkwarden-db:
-    image: postgres:16
-    container_name: doc-linkwarden-db
-    environment:
-      POSTGRES_DB: linkwarden
-      POSTGRES_USER: linkwarden
-      POSTGRES_PASSWORD: linkwarden_password
-    volumes:
-      - linkwarden_db_data:/var/lib/postgresql/data
-    restart: unless-stopped
-    networks:
-      - doc-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U linkwarden"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-
-  linkwarden:
-    image: ghcr.io/linkwarden/linkwarden:latest
-    container_name: doc-linkwarden
-    ports:
-      - "3002:3000"
-    environment:
-      DATABASE_URL: "postgresql://linkwarden:linkwarden_password@linkwarden-db:5432/linkwarden"
-      NEXTAUTH_SECRET: "very-secret-nextauth-secret"
-      NEXTAUTH_URL: "http://localhost:3002"
-    volumes:
-      - linkwarden_data:/data/data
-    depends_on:
-      linkwarden-db:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - doc-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/public/status"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 90s
-
 volumes:
-  caddy_data_web:
-  caddy_config_web:
-  caddy_data_docs:
-  caddy_config_docs:
-  uptime_kuma_data:
-  meilisearch_data:
-  linkwarden_db_data:
+  caddy_data:
+  affine_storage:
+  affine_config:
+  redis_data:
+  postgres_data:
   linkwarden_data:
+  uptime_kuma_data:
 
 networks:
-  doc-network:
-    driver: bridge
+  default:
+    name: doc-network

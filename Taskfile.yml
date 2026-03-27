@@ -1,208 +1,53 @@
 version: '3'
 
 tasks:
-  help:
-    desc: Show this help message
-    cmds:
-    - task --list
 
-  install:
-    desc: Install all dependencies
+  up:
+    desc: Start all services
     cmds:
-    - pnpm install
+      - docker compose up -d
 
-  dev:
-    desc: Run all apps in development mode
+  down:
+    desc: Stop all services
     cmds:
-    - pnpm dev
+      - docker compose down
 
-  start:
-    desc: Run all apps in production mode
+  restart:
+    desc: Restart all services
     cmds:
-    - pnpm start
+      - docker compose restart
 
-  build:
-    desc: Build all apps
+  logs:
+    desc: Follow logs (optionally filter by service name, e.g. task logs -- affine)
     cmds:
-    - pnpm build
+      - docker compose logs -f {{.CLI_ARGS}}
+
+  status:
+    desc: Show service status and URLs
+    cmds:
+      - |
+        echo ""
+        echo "  Landing page  http://localhost"
+        echo "  Workspace     http://localhost:3010"
+        echo "  Bookmarks     http://localhost:3002"
+        echo "  Status        http://localhost:3001"
+        echo ""
+        docker compose ps
+
+  pull:
+    desc: Pull latest images for all services
+    cmds:
+      - docker compose pull
 
   clean:
-    desc: Clean all node_modules
+    desc: Stop services and remove all containers, networks, and volumes (destructive)
+    prompt: This will DELETE all data volumes. Are you sure?
     cmds:
-    - pnpm clean
-    - rm -rf node_modules
-
-  docker:build:
-    desc: Build all Docker images (web, docs, uptime-kuma)
-    cmds:
-    - docker compose build --no-cache
-
-  docker:up:
-    desc: Start all Docker containers with persistent data
-    cmds:
-    - docker compose up -d
-    - |
-      echo "⏳ Waiting for services to be ready..."
-      count=0
-      while [ $count -lt 30 ]; do
-        if docker compose ps | grep -q "healthy\|running"; then
-          break
-        fi
-        sleep 2
-        count=$((count + 1))
-      done
-      if [ $count -eq 30 ]; then
-        echo "⚠️  Services may still be starting"
-      fi
-    - task: search:index
-
-  docker:down:
-    desc: Stop all Docker containers
-    cmds:
-    - docker compose down
-
-  docker:restart:
-    desc: Restart all Docker containers
-    cmds:
-    - docker compose restart
-
-  docker:logs:
-    desc: View logs from all Docker containers
-    cmds:
-    - docker compose logs -f
-
-  docker:logs:web:
-    desc: View logs from web container only
-    cmds:
-    - docker compose logs -f web
-
-  docker:logs:docs:
-    desc: View logs from docs container only
-    cmds:
-    - docker compose logs -f docs
-
-  docker:logs:uptime:
-    desc: View logs from uptime-kuma container only
-    cmds:
-    - docker compose logs -f uptime-kuma
-
-  docker:logs:linkwarden:
-    desc: View logs from linkwarden container only
-    cmds:
-    - docker compose logs -f linkwarden
-
-  docker:logs:linkwarden-db:
-    desc: View logs from linkwarden-db container only
-    cmds:
-    - docker compose logs -f linkwarden-db
-
-  docker:status:
-    desc: Show status of all containers including Meilisearch
-    cmds:
-    - docker compose ps
-
-  docker:clean:
-    desc: Clean up Docker containers, networks, and volumes
-    cmds:
-    - docker compose down -v
-    - docker system prune -f
-
-  services:info:
-    desc: Show information about running services
-    cmds:
-    - |
-      echo "🌐 Web Frontend:      http://localhost:8080"
-      echo "📚 Documentation:    http://localhost:8081"
-      echo "📊 Status Monitor:   http://localhost:3001"
-      echo "🔖 Bookmark Manager: http://localhost:3002"
-      echo "🔍 Search (Meilisearch): http://localhost:7700"
-      echo ""
-      echo "Container Status:"
-      docker compose ps
+      - docker compose down -v --remove-orphans
 
   setup:macos:
-    desc: Setup macOS auto-startup (requires manual path update in plist file)
+    desc: Install macOS LaunchAgent for auto-startup on login
     cmds:
-    - |
-      echo "Before running this, update the WorkingDirectory path in macos/com.doc.docker-compose.plist"
-      read -p "Have you updated the path? (y/n) " REPLY
-      if [[ $REPLY =~ ^[Yy]$ ]]; then
-        cp macos/com.doc.docker-compose.plist ~/Library/LaunchAgents/
-        launchctl load ~/Library/LaunchAgents/com.doc.docker-compose.plist
-        echo "✅ LaunchAgent installed and loaded"
-      else
-        echo "❌ Setup cancelled. Please update the path first."
-      fi
-
-  docs:dev:
-    desc: Start Antora documentation development server with watch mode
-    dir: apps/docs
-    cmds:
-    - pnpm watch
-
-  docs:build:
-    desc: Build Antora documentation
-    dir: apps/docs
-    cmds:
-    - pnpm build
-    - task: search:index
-
-  docs:serve:
-    desc: Serve built Antora documentation
-    dir: apps/docs
-    cmds:
-    - pnpm serve
-
-  search:index:
-    desc: Index documentation in Meilisearch
-    dir: apps/docs/indexer
-    cmds:
-    - |
-      echo "⏳ Waiting for Meilisearch to be ready..."
-      count=0
-      while [ $count -lt 15 ]; do
-        if curl -s http://localhost:7700/health > /dev/null 2>&1; then
-          echo "🔍 Indexing documentation..."
-          node index.js
-          exit 0
-        fi
-        echo "Waiting for Meilisearch..."
-        sleep 2
-        count=$((count + 1))
-      done
-      echo "❌ Meilisearch not ready after 30s"
-      exit 1
-
-  search:status:
-    desc: Check Meilisearch status and document count
-    cmds:
-    - |
-      echo "🔍 Meilisearch Status:"
-      curl -s http://localhost:7700/health || echo "❌ Meilisearch not accessible"
-      echo ""
-      echo "📊 Document Count:"
-      curl -s "http://localhost:7700/indexes/docs/stats" -H "Authorization: Bearer masterKey123" | grep -o '"numberOfDocuments":[0-9]*' || echo "❌ Cannot retrieve stats"
-
-  search:clear:
-    desc: Clear all documents from Meilisearch index
-    cmds:
-    - |
-      echo "🗑️ Clearing Meilisearch index..."
-      curl -X DELETE "http://localhost:7700/indexes/docs/documents" -H "Authorization: Bearer masterKey123"
-      echo "✅ Index cleared"
-
-  search:test:
-    desc: Test search functionality
-    cmds:
-    - |
-      echo "🔍 Testing search for 'installation':"
-      curl -s "http://localhost:7700/indexes/docs/search" \
-        -H "Authorization: Bearer masterKey123" \
-        -H "Content-Type: application/json" \
-        -d '{"q": "installation", "limit": 3}' | \
-        grep -o '"title":"[^"]*"' | head -3 || echo "❌ Search failed"
-
-  docker:logs:meilisearch:
-    desc: View logs from Meilisearch container only
-    cmds:
-    - docker compose logs -f meilisearch
+      - cp macos/com.doc.docker-compose.plist ~/Library/LaunchAgents/
+      - launchctl load ~/Library/LaunchAgents/com.doc.docker-compose.plist
+      - echo "LaunchAgent installed. Services will start automatically on login."
