@@ -31,14 +31,25 @@ cd d-o-c
 cp .env.example .env
 ```
 
-Edit `.env` and set:
+Edit `.env` and fill in the two required secrets — **postgres will refuse to start if `POSTGRES_PASSWORD` is empty**:
 
-| Variable | Description |
-|---|---|
-| `POSTGRES_PASSWORD` | Shared database password — do not change after first start |
-| `NEXTAUTH_SECRET` | Random secret for Linkwarden sessions (32+ chars) |
-| `NEXTAUTH_URL` | Linkwarden's public URL (default: `http://localhost:3002`) |
-| `AFFINE_SERVER_HOST` | Hostname for Affine (default: `localhost`) |
+| Variable | Required | Description |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Yes | Shared database password — do not change after first start |
+| `NEXTAUTH_SECRET` | Yes | Random secret for Linkwarden sessions (32+ chars) |
+| `NEXTAUTH_URL` | No | Linkwarden's public URL (default: `http://localhost:3002`) |
+| `AFFINE_SERVER_HOST` | No | Hostname for Affine (default: `localhost`) |
+
+To generate both secrets in one go:
+
+```bash
+sed -i '' \
+  "s/changeme-use-a-strong-password/$(openssl rand -hex 20)/" \
+  .env
+sed -i '' \
+  "s/changeme-use-a-random-32-char-string/$(openssl rand -hex 32)/" \
+  .env
+```
 
 **3. Start all services**
 
